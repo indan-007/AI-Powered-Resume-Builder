@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Resume Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Base styles for resume preview */
+        #resume-preview {
+            transition: all 0.3s ease-in-out;
+        }
+
+        /* Template 1: Classic Professional */
+        .template1 .name { font-size: 2.5rem; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 0.5rem; margin-bottom: 0.5rem; }
+        .template1 .title { font-size: 1.5rem; color: #555; margin-bottom: 1rem; }
+        .template1 .contact-info { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; margin-bottom: 1rem; font-size: 0.9rem; }
+        .template1 h2 { font-size: 1.2rem; font-weight: bold; border-bottom: 1px solid #ccc; padding-bottom: 0.25rem; margin-top: 1.5rem; margin-bottom: 0.75rem; }
+        .template1 .entry { margin-bottom: 1rem; }
+        .template1 .entry-header { display: flex; justify-content: space-between; font-weight: bold; }
+        .template1 .entry-subheader { font-style: italic; color: #666; }
+        .template1 .entry-details { margin-top: 0.25rem; padding-left: 1rem; list-style-type: disc; }
+        .template1 .skills-list { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; list-style: none; }
+        .template1 .skill-item { background-color: #f0f0f0; padding: 0.25rem 0.75rem; border-radius: 0.25rem; font-size: 0.9rem; }
+
+        /* Template 2: Modern Minimalist */
+        .template2 { font-family: 'Helvetica', 'Arial', sans-serif; }
+        .template2 .header { text-align: center; margin-bottom: 2rem; }
+        .template2 .name { font-size: 3rem; font-weight: 300; letter-spacing: 2px; }
+        .template2 .title { font-size: 1.2rem; color: #007BFF; font-weight: 500; margin-top: 0.25rem; }
+        .template2 .contact-info { text-align: center; color: #555; margin-top: 1rem; }
+        .template2 .contact-info span { margin: 0 0.5rem; }
+        .template2 .contact-info a { color: #007BFF; text-decoration: none; }
+        .template2 .contact-info a:hover { text-decoration: underline; }
+        .template2 h2 { font-size: 1.1rem; text-transform: uppercase; letter-spacing: 1px; color: #333; border-bottom: 2px solid #007BFF; padding-bottom: 0.3rem; margin-top: 2rem; margin-bottom: 1rem; }
+        .template2 .entry { margin-bottom: 1.5rem; }
+        .template2 .entry-header { font-size: 1.1rem; font-weight: bold; }
+        .template2 .entry-subheader { color: #777; font-size: 0.9rem; margin-bottom: 0.5rem; }
+        .template2 .entry-details { font-size: 0.95rem; line-height: 1.6; color: #444; padding-left: 0; list-style: none; }
+        .template2 .skills-list { list-style: none; padding: 0; text-align: left; }
+        .template2 .skill-item { display: inline-block; margin-right: 10px; margin-bottom: 10px; background-color: #007BFF; color: white; padding: 5px 12px; border-radius: 20px; font-size: 0.9rem; }
+
+        /* For PDF Export */
+        @media print {
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            #form-section, #ai-suggestions-container, #controls { display: none !important; }
+            #app, #preview-section { width: 100% !important; padding: 0 !important; margin: 0 !important; }
+            #resume-preview-container { box-shadow: none !important; border: none !important; transform: scale(1) !important; }
+        }
+
+        #resume-preview-container {
+            min-height: 29.7cm; /* A4 height */
+        }
+
+        #resume-preview {
+            width: 21cm; /* A4 width */
+            min-height: 29.7cm; /* A4 height */
+            margin: auto;
+            transform-origin: top;
+            transition: transform 0.3s ease-in-out;
+        }
+
+        /* Scrollbar styling for a more polished look */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+
+        .suggestion-item {
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .suggestion-item:hover {
+            background-color: #e9ecef;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans antialiased">
+    <div id="app" class="flex flex-col lg:flex-row min-h-screen">
+        <!-- Form Section -->
+        <div id="form-section" class="w-full lg:w-1/2 p-8 bg-white overflow-y-auto">
+            <h1 class="text-3xl font-bold mb-6 text-gray-800">AI Resume Builder</h1>
+            <div class="flex space-x-2 mb-6">
+                <button id="save-draft" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded transition duration-300">Save Draft</button>
+                <button id="load-draft" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded transition duration-300">Load Draft</button>
+                <button id="export-pdf" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded transition duration-300">Export to PDF</button>
+            </div>
+
+            <form id="resume-form">
+                <!-- Personal Information -->
+                <div class="mb-6 p-4 border border-gray-200 rounded-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Personal Information</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <input type="text" id="name" placeholder="Full Name" class="p-2 border rounded w-full">
+                        <input type="text" id="title" placeholder="Job Title (e.g., Software Engineer)" class="p-2 border rounded w-full">
+                        <input type="email" id="email" placeholder="Email" class="p-2 border rounded w-full">
+                        <input type="tel" id="phone" placeholder="Phone" class="p-2 border rounded w-full">
+                        <input type="text" id="location" placeholder="City, Country" class="p-2 border rounded w-full">
+                        <input type="url" id="linkedin" placeholder="LinkedIn Profile URL" class="p-2 border rounded w-full">
+                    </div>
+                </div>
+
+                <!-- Education -->
+                <div class="mb-6 p-4 border border-gray-200 rounded-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Education</h2>
+                    <div id="education-entries"></div>
+                    <button type="button" id="add-education" class="mt-2 bg-blue-500 text-white p-2 rounded hover:bg-blue-600 transition duration-300">Add Education</button>
+                </div>
+
+                <!-- Work Experience -->
+                <div class="mb-6 p-4 border border-gray-200 rounded-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Work Experience</h2>
+                    <div id="work-entries"></div>
+                    <button type="button" id="add-work" class="mt-2 bg-blue-500 text-white p-2 rounded hover:bg-blue-600 transition duration-300">Add Experience</button>
+                </div>
+
+                <!-- Skills -->
+                <div class="mb-6 p-4 border border-gray-200 rounded-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Skills</h2>
+                    <textarea id="skills" placeholder="Enter skills, comma separated (e.g., JavaScript, Python, Team Leadership)" class="p-2 border rounded w-full h-24"></textarea>
+                </div>
+            </form>
+        </div>
+
+        <!-- Preview & AI Section -->
+        <div class="w-full lg:w-1/2 p-8 flex flex-col">
+            <!-- Template Switcher -->
+            <div class="mb-6">
+                <h2 class="text-xl font-semibold mb-2 text-gray-700">Select Template</h2>
+                <select id="template-switcher" class="p-2 border rounded w-full md:w-1/2">
+                    <option value="template1">Classic Professional</option>
+                    <option value="template2">Modern Minimalist</option>
+                </select>
+            </div>
+
+            <!-- Resume Preview -->
+            <div id="resume-preview-container" class="flex-grow bg-white shadow-lg rounded-lg p-8 overflow-y-auto">
+                <div id="resume-preview">
+                    <!-- Content will be injected by JavaScript -->
+                </div>
+            </div>
+
+            <!-- AI Suggestions -->
+            <div id="ai-suggestions" class="mt-6 bg-white shadow-lg rounded-lg p-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700 flex items-center"><i class="fas fa-magic mr-2 text-purple-500"></i>AI Suggestions</h2>
+                <p class="text-gray-600 mb-4">Click on a work experience description to get AI-powered suggestions for improvement.</p>
+                <div id="suggestions-output" class="bg-gray-50 p-4 rounded h-40 overflow-y-auto border border-gray-200">
+                    <p class="text-gray-500">Suggestions will appear here...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
